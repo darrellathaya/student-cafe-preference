@@ -67,59 +67,59 @@ weight = (rating_cafe / 5.0) * 0.6 + (facility_count / 3.0) * 0.4
 
 ## Node Labels
 
-### `:Mahasiswa`
+`:Mahasiswa`
 | Property | Type | Description |
 |---|---|---|
 | `mahasiswa_nama` | String | Student name |
 | `semester_tingkat` | Integer | Academic semester |
 
-### `:Kos`
+`:Kos`
 | Property | Type | Description |
 |---|---|---|
 | `kos_id` | String | Unique housing ID |
 | `lokasi_kos` | Point | WGS-84 coordinates |
 
-### `:Cafe`
+`:Cafe`
 | Property | Type | Description |
 |---|---|---|
 | `cafe_nama` | String | Cafe name |
 | `lokasi_cafe` | Point | WGS-84 coordinates |
 | `fasilitas_list` | List<String> | Cafe facilities |
 
-### `:Semester`
+`:Semester`
 | Property | Type | Description |
 |---|---|---|
 | `semester_tingkat` | Integer | Semester level |
 
-### `:Rating`
+`:Rating`
 | Property | Type | Description |
 |---|---|---|
 | `rating_skor` | Float | Rating score 3.9–5.0 |
 
 ## Relationships
 
-### `(:Mahasiswa)-[:MERUPAKAN_SEMESTER {weight}]->(:Semester)`
+`(:Mahasiswa)-[:MERUPAKAN_SEMESTER {weight}]->(:Semester)`
 | Property | Type | Description |
 |---|---|---|
 | `weight` | Float | Fixed: 1.0 |
 
-### `(:Mahasiswa)-[:BERTEMPAT {weight}]->(:Kos)`
+`(:Mahasiswa)-[:BERTEMPAT {weight}]->(:Kos)`
 | Property | Type | Description |
 |---|---|---|
 | `weight` | Float | Fixed: 1.0 |
 
-### `(:Kos)-[:BERJARAK {weight, jarak_km}]->(:Cafe)`
+`(:Kos)-[:BERJARAK {weight, jarak_km}]->(:Cafe)`
 | Property | Type | Description |
 |---|---|---|
 | `weight` | Float | Fixed: 1.0 |
 | `jarak_km` | Float | Distance in km (via point.distance()) |
 
-### `(:Cafe)-[:MEMILIKI_FASILITAS {weight}]->(:Fasilitas)`
+`(:Cafe)-[:MEMILIKI_FASILITAS {weight}]->(:Fasilitas)`
 | Property | Type | Description |
 |---|---|---|
 | `weight` | Float | Fixed: 1.0 |
 
-### `(:Cafe)-[:MEMILIKI_RATING {value}]->(:Rating)`
+`(:Cafe)-[:MEMILIKI_RATING {value}]->(:Rating)`
 | Property | Type | Description |
 |---|---|---|
 | `weight` | Float | Rating score (same as rating_skor) |
@@ -129,26 +129,26 @@ weight = (rating_cafe / 5.0) * 0.6 + (facility_count / 3.0) * 0.4
 
 # Quick Start
 
-## 1. Clone Repository
+### 1. Clone Repository
 
 ```bash
 git clone https://github.com/darrellathaya/student-cafe-preference.git
 cd student-cafe-preference
 ```
 
-## 2. Start Docker Services
+### 2. Start Docker Services
 
 ```bash
 docker compose up -d
 ```
 
-## 3. Verify Containers
+### 3. Verify Containers
 
 ```bash
 docker ps
 ```
 
-## 4. Seed Dataset
+### 4. Seed Dataset
 
 ```bash
 # Append to existing data:
@@ -158,7 +158,7 @@ curl -X POST http://localhost:8000/sync/sample
 curl -X POST "http://localhost:8000/sync/sample?clear=true"
 ```
 
-## 7. Validate Requirements
+### 7. Validate Requirements
 
 ```bash
 curl http://localhost:8000/stats
@@ -175,21 +175,21 @@ curl http://localhost:8000/stats
 | `/sync/sample`    | POST   | List students          |
 | `/gds-quickstart` | POST   | List cafes             |
 
-## `GET /`
+### `GET /`
 Health check and endpoint overview.
 
 ```bash
 curl http://localhost:8000/
 ```
 
-## `GET /stats`
+### `GET /stats`
 Returns node/relationship counts and validates assignment requirements.
 
 ```bash
 curl http://localhost:8000/stats
 ```
 
-## `POST /sync/sample`
+### `POST /sync/sample`
 Loads the embedded real-world dataset (20 students, 15 kos, 15 cafes). Add ?clear=true to wipe existing data first.
 
 ```bash
@@ -200,7 +200,7 @@ curl -X POST http://localhost:8000/sync/sample
 curl -X POST "http://localhost:8000/sync/sample?clear=true"
 ```
 
-## `POST /gds-quickstart`
+### `POST /gds-quickstart`
 Returns ready-to-run Cypher queries for the GDS pipeline (projection → fastRP → K-Means → visualization).
 
 ```bash
@@ -217,7 +217,7 @@ Open Neo4j Browser:
 http://localhost:7474
 ```
 
-## Step 1: Create Graph Projection
+### Step 1: Create Graph Projection
 
 ```cypher
 CALL gds.graph.project('mahasiswaGraph',
@@ -230,7 +230,7 @@ CALL gds.graph.project('mahasiswaGraph',
 YIELD graphName, nodeCount, relationshipCount;
 ```
 
-## Step 2: Generate fastRP Embeddings
+### Step 2: Generate fastRP Embeddings
 
 ```cypher
 CALL gds.fastRP.mutate('mahasiswaGraph',
@@ -238,7 +238,7 @@ CALL gds.fastRP.mutate('mahasiswaGraph',
    propertyWeights:{weight:1.0, jarak_km:-0.3, value:0.5}});
 ```
 
-## Step 3: Run K-Means Clustering
+### Step 3: Run K-Means Clustering
 
 ```cypher
 CALL gds.kmeans.write('mahasiswaGraph',
@@ -246,7 +246,7 @@ CALL gds.kmeans.write('mahasiswaGraph',
    writeProperty:'clusterId', randomSeed:42});
 ```
 
-## Step 4: Visualize Results
+### Step 4: Visualize Results
 
 ```cypher
 MATCH (n) WHERE n.clusterId IS NOT NULL
@@ -256,7 +256,7 @@ RETURN n.clusterId, labels(n)[0] AS type,
 ORDER BY n.clusterId;
 ```
 
-## Optional: Evaluate Clustering Quality
+### Optional: Evaluate Clustering Quality
 
 ```cypher
 CALL gds.kmeans.stats('mahasiswaGraph',
@@ -268,51 +268,43 @@ YIELD silhouetteScore, clusterCount, totalSumOfDistances;
 
 # Validation
 
-## `/stats` Endpoint Example
+### `/stats` Endpoint Example
 
 ```json
 {
-  "jumlah_mahasiswa": 20,
-  "jumlah_kos": 15,
-  "jumlah_cafe": 15,
-  "jumlah_relasi_kunjungan": 60,
-  "jumlah_relasi_tinggal": 20,
-  "gds_projection_exists": true
+    "relationships":{
+        "berjarak":20,
+        "other":85,
+        "total":105
+    },
+    "nodes":{
+        "cafe":15,
+        "mahasiswa":20,
+        "rating":8,
+        "semester":6,
+        "fasilitas":3,
+        "kos":15
+    },
+    "meets_requirements":true
 }
 ```
 
-## Requirements Checklist
+### Validation Queries
 
-* 20 `:Mahasiswa` nodes exist
-* 15 `:Kos` nodes exist
-* 15 `:Cafe` nodes exist
-* Every mahasiswa has one `TINGGAL_DI` relationship
-* Every cafe contains `lokasi_cafe`
-* Every kos contains `lokasi_kos`
-* Every `MENGUNJUNGI` relationship contains `relationship_weight`
-* fastRP embeddings generated successfully
-* `cluster_id` property written successfully
-
-## Validation Queries
-
-```cypher
-MATCH (m:Mahasiswa)
-RETURN count(m) AS total_mahasiswa
 ```
+// Count nodes by label
+MATCH (n) RETURN labels(n)[0] AS label, count(*) AS cnt ORDER BY cnt DESC;
 
-```cypher
-MATCH (k:Kos)
-RETURN count(k) AS total_kos
-```
+// Count relationships by type
+MATCH ()-[r]->() RETURN type(r) AS rel, count(*) AS cnt ORDER BY cnt DESC;
 
-```cypher
-MATCH (c:Cafe)
-RETURN count(c) AS total_cafe
-```
+// Verify spatial property
+MATCH (k:Kos)-[r:BERJARAK]->(c:Cafe)
+RETURN k.kos_id, c.cafe_nama, r.jarak_km, r.weight LIMIT 5;
 
-```cypher
-MATCH (:Mahasiswa)-[r:MENGUNJUNGI]->(:Cafe)
-RETURN count(r) AS total_relasi
+// Check for nulls in list properties (should return none)
+MATCH (c:Cafe) WHERE any(f IN c.fasilitas_list WHERE f IS NULL)
+RETURN c.cafe_nama;
 ```
 
 ---
