@@ -1,21 +1,19 @@
 # Student Cafe Preference Graph Clustering
 
-FastAPI + Neo4j Graph Data Science project for analyzing student  cafe preference patterns in Surabaya, Indonesia using fastRP embeddings and K-Means clustering.
+FastAPI + Neo4j Graph Data Science project for analyzing student cafe preference patterns in Surabaya, Indonesia using fastRP embeddings and K-Means clustering with real WGS-84 coordinates.
 
 ---
 
 # Features
 
-* FastAPI REST API for graph data ingestion
-* Neo4j 5.x graph database integration
-* Docker Compose deployment
-* Neo4j Graph Data Science plugin support
-* Spatial analysis using WGS-84 coordinates
-* fastRP embedding generation
-* K-Means clustering pipeline
-* Real Surabaya cafe and housing datasets
-* Explicit domain-prefixed graph schema
-* Graph validation endpoint
+* FastAPI REST API for graph data ingestion and validation
+* Neo4j 5.x with Graph Data Science plugin (fastRP → K-Means)
+* Docker Compose deployment (Neo4j + backend)
+* Spatial analysis using `point.distance()` on WGS-84 coordinates
+* Embedded real-world dataset: 20 students, 15 kos, 15 cafes in Surabaya
+* Explicit domain-prefixed properties (no ambiguous `nama`)
+* `/stats` endpoint to validate assignment requirements
+* Manual GDS pipeline execution via Neo4j Browser (full control)
 
 ---
 
@@ -45,31 +43,27 @@ student-cafe-preference/
 
 # Dataset Overview
 
-| Dataset          | Count | Description               |
-| ---------------- | ----- | ------------------------- |
-| Mahasiswa        | 20    | Student profiles          |
-| Lokasi Kos       | 15    | Student housing locations |
-| Cafe             | 15    | Real cafes in Surabaya    |
-| Relasi Kunjungan | 60+   | Student cafe visits       |
+| Dataset          | Count | Description                               |
+| ---------------- | ----- | ----------------------------------------- |
+| Mahasiswa        | 20    | Student profiles                          |
+| Kos              | 15    | Housing locations with WGS-84 coordinates |
+| Cafe             | 15    | Real cafes in Surabaya                    |
+| Fasilitas        | 3     | Facility types: wifi, ac, buka_24jam      |
+| Semester         | 6     | Semester levels (3–8)                     |
+| Rating           | 12    | Rating scores (3.9–5.0)                   |
 
-## Relationship Weight Formula
+## Edge Weight Formula (for [:BERJARAK])
 
 ```text
-relationship_weight =
-(0.5 * rating_skor) +
-(0.3 * frekuensi_kunjungan) -
-(0.2 * jarak_km)
+weight = (rating_cafe / 5.0) * 0.6 + (facility_count / 3.0) * 0.4
 ```
-
-| Variable            | Meaning                   | Example |
-| ------------------- | ------------------------- | ------- |
-| rating_skor         | Student cafe rating       | 1-5     |
-| frekuensi_kunjungan | Monthly visits            | 1-20    |
-| jarak_km            | Distance from kos to cafe | 0.5-10  |
+* rating_cafe: Public cafe rating (0–5)
+* facility_count: Number of facilities (0–3)
+*  Result: weight ∈ [0.0, 1.0], higher = more attractive
 
 ---
 
-# 🗄️ Graph Schema
+# Graph Schema
 
 ## Node Labels
 
@@ -78,38 +72,58 @@ relationship_weight =
 |---|---|---|
 | `mahasiswa_nama` | String | Student name |
 | `semester_tingkat` | Integer | Academic semester |
-| `fakultas_nama` | String | Faculty |
-| `hobi_list` | List<String> | Hobbies |
 
 ### `:Kos`
 | Property | Type | Description |
 |---|---|---|
 | `kos_id` | String | Unique housing ID |
 | `lokasi_kos` | Point | WGS-84 coordinates |
-| `fasilitas_list` | List<String> | Housing facilities |
-| `harga_bulanan` | Integer | Monthly rent (IDR) |
 
 ### `:Cafe`
 | Property | Type | Description |
 |---|---|---|
 | `cafe_nama` | String | Cafe name |
 | `lokasi_cafe` | Point | WGS-84 coordinates |
-| `rating_cafe` | Float | Public/average rating |
 | `fasilitas_list` | List<String> | Cafe facilities |
+
+### `:Semester`
+| Property | Type | Description |
+|---|---|---|
+| `semester_tingkat` | Integer | Semester level |
+
+### `:Rating`
+| Property | Type | Description |
+|---|---|---|
+| `rating_skor` | Float | Rating score 3.9–5.0 |
 
 ## Relationships
 
-### `(:Mahasiswa)-[:TINGGAL_DI]->(:Kos)`
+### `(:Mahasiswa)-[:MERUPAKAN_SEMESTER {weight}]->(:Semester)`
 | Property | Type | Description |
 |---|---|---|
-| `durasi_tinggal_bulan` | Integer | Stay duration in months |
+| `weight` | Float | Fixed: 1.0 |
 
-### `(:Mahasiswa)-[:MENGUNJUNGI]->(:Cafe)`
+### `(:Mahasiswa)-[:BERTEMPAT {weight}]->(:Kos)`
 | Property | Type | Description |
 |---|---|---|
-| `rating_skor` | Float | Student's personal rating |
-| `frekuensi_kunjungan` | Integer | Visit frequency per month |
-| `relationship_weight` | Float | Composite score for GDS |
+| `weight` | Float | Fixed: 1.0 |
+
+### `(:Kos)-[:BERJARAK {weight, jarak_km}]->(:Cafe)`
+| Property | Type | Description |
+|---|---|---|
+| `weight` | Float | Fixed: 1.0 |
+| `jarak_km` | Float | Distance in km (via point.distance()) |
+
+### `(:Cafe)-[:MEMILIKI_FASILITAS {weight}]->(:Fasilitas)`
+| Property | Type | Description |
+|---|---|---|
+| `weight` | Float | Fixed: 1.0 |
+
+### `(:Cafe)-[:MEMILIKI_RATING {value}]->(:Rating)`
+| Property | Type | Description |
+|---|---|---|
+| `weight` | Float | Rating score (same as rating_skor) |
+
 
 ---
 
@@ -118,8 +132,8 @@ relationship_weight =
 ## 1. Clone Repository
 
 ```bash
-git clone https://github.com/your-username/student-housing-gds.git
-cd student-housing-gds
+git clone https://github.com/darrellathaya/student-cafe-preference.git
+cd student-cafe-preference
 ```
 
 ## 2. Start Docker Services
@@ -128,44 +142,23 @@ cd student-housing-gds
 docker compose up -d
 ```
 
-## 3. Wait for Initialization
-
-```bash
-sleep 40
-```
-
-Neo4j likes taking a contemplative pause before functioning. Enterprise-grade meditation ritual.
-
-## 4. Verify Containers
+## 3. Verify Containers
 
 ```bash
 docker ps
 ```
 
-## 5. Open Services
-
-| Service       | URL                                                      | Credential       |
-| ------------- | -------------------------------------------------------- | ---------------- |
-| FastAPI       | [http://localhost:8000](http://localhost:8000)           | None             |
-| Swagger UI    | [http://localhost:8000/docs](http://localhost:8000/docs) | None             |
-| Neo4j Browser | [http://localhost:7474](http://localhost:7474)           | neo4j / password |
-
-## 6. Seed Dataset
+## 4. Seed Dataset
 
 ```bash
-curl -X POST http://localhost:8000/seed
+# Append to existing data:
+curl -X POST http://localhost:8000/sync/sample
+
+# OR: Clear first, then load fresh:
+curl -X POST "http://localhost:8000/sync/sample?clear=true"
 ```
 
-Expected response:
-
-```json
-{
-  "status": "success",
-  "message": "Dataset seeded successfully"
-}
-```
-
-## 7. Verify Statistics
+## 7. Validate Requirements
 
 ```bash
 curl http://localhost:8000/stats
@@ -173,44 +166,45 @@ curl http://localhost:8000/stats
 
 ---
 
-# 🔌 API Endpoints
+# API Endpoints
 
-| Endpoint     | Method | Description            |
-| ------------ | ------ | ---------------------- |
-| `/seed`      | POST   | Insert dataset         |
-| `/stats`     | GET    | Graph validation       |
-| `/mahasiswa` | GET    | List students          |
-| `/cafe`      | GET    | List cafes             |
-| `/kos`       | GET    | List housing locations |
+| Endpoint          | Method | Description            |
+| ----------------- | ------ | ---------------------- |
+| `/`               | POST   | Insert dataset         |
+| `/stats`          | GET    | Graph validation       |
+| `/sync/sample`    | POST   | List students          |
+| `/gds-quickstart` | POST   | List cafes             |
 
-## POST `/seed`
+## `GET /`
+Health check and endpoint overview.
 
 ```bash
-curl -X POST http://localhost:8000/seed
+curl http://localhost:8000/
 ```
 
-## GET `/stats`
+## `GET /stats`
+Returns node/relationship counts and validates assignment requirements.
 
 ```bash
 curl http://localhost:8000/stats
 ```
 
-## GET `/mahasiswa`
+## `POST /sync/sample`
+Loads the embedded real-world dataset (20 students, 15 kos, 15 cafes). Add ?clear=true to wipe existing data first.
 
 ```bash
-curl http://localhost:8000/mahasiswa
+# Load data (append to existing)
+curl -X POST http://localhost:8000/sync/sample
+
+# OR: Clear first, then load
+curl -X POST "http://localhost:8000/sync/sample?clear=true"
 ```
 
-## GET `/cafe`
+## `POST /gds-quickstart`
+Returns ready-to-run Cypher queries for the GDS pipeline (projection → fastRP → K-Means → visualization).
 
 ```bash
-curl http://localhost:8000/cafe
-```
-
-## GET `/kos`
-
-```bash
-curl http://localhost:8000/kos
+curl http://localhost:8000/gds-quickstart
 ```
 
 ---
@@ -223,71 +217,52 @@ Open Neo4j Browser:
 http://localhost:7474
 ```
 
-## Step 1. Create Graph Projection
+## Step 1: Create Graph Projection
 
 ```cypher
-CALL gds.graph.project(
-'studentCafeGraph',
-['Mahasiswa','Cafe'],
-{
-MENGUNJUNGI:{
-properties:['relationship_weight']
-}
-}
-)
+CALL gds.graph.project('mahasiswaGraph',
+  ['Mahasiswa','Kos','Cafe','Fasilitas','Semester','Rating'],
+  {MERUPAKAN:{orientation:'UNDIRECTED',properties:'weight'},
+   BERTEMPAT:{orientation:'UNDIRECTED',properties:'weight'},
+   BERJARAK:{orientation:'UNDIRECTED',properties:['weight','jarak_km']},
+   MEMILIKI_FASILITAS:{orientation:'UNDIRECTED',properties:'weight'},
+   MEMILIKI_RATING:{orientation:'UNDIRECTED',properties:'value'}})
+YIELD graphName, nodeCount, relationshipCount;
 ```
 
-## Step 2. Generate fastRP Embeddings
+## Step 2: Generate fastRP Embeddings
 
 ```cypher
-CALL gds.fastRP.mutate(
-'studentCafeGraph',
-{
-embeddingDimension:64,
-relationshipWeightProperty:'relationship_weight',
-mutateProperty:'fastrp_embedding'
-}
-)
+CALL gds.fastRP.mutate('mahasiswaGraph',
+  {embeddingDimension:64, mutateProperty:'embedding', randomSeed:42,
+   propertyWeights:{weight:1.0, jarak_km:-0.3, value:0.5}});
 ```
 
-## Step 3. Run K-Means Clustering
+## Step 3: Run K-Means Clustering
 
 ```cypher
-CALL gds.kmeans.write(
-'studentCafeGraph',
-{
-nodeLabels:['Mahasiswa'],
-nodeProperty:'fastrp_embedding',
-k:3,
-writeProperty:'cluster_id'
-}
-)
+CALL gds.kmeans.write('mahasiswaGraph',
+  {numberOfClusters:3, nodeProperties:['embedding'],
+   writeProperty:'clusterId', randomSeed:42});
 ```
 
-## Step 4. Inspect Clustering Results
+## Step 4: Visualize Results
 
 ```cypher
-MATCH (m:Mahasiswa)
-RETURN
-m.mahasiswa_nama AS mahasiswa_nama,
-m.semester_tingkat AS semester_tingkat,
-m.cluster_id AS cluster_id
-ORDER BY cluster_id
+MATCH (n) WHERE n.clusterId IS NOT NULL
+RETURN n.clusterId, labels(n)[0] AS type,
+       n.mahasiswa_nama OR n.kos_id OR n.cafe_nama OR n.fasilitas_nama
+       OR toString(n.semester_tingkat) OR toString(n.rating_skor) AS name
+ORDER BY n.clusterId;
 ```
 
-## Optional Spatial Validation Query
+## Optional: Evaluate Clustering Quality
 
 ```cypher
-MATCH (k:Kos)<-[:TINGGAL_DI]-(m:Mahasiswa)-[r:MENGUNJUNGI]->(c:Cafe)
-RETURN
-m.mahasiswa_nama AS mahasiswa_nama,
-c.cafe_nama AS cafe_nama,
-point.distance(k.lokasi_kos,c.lokasi_cafe)/1000 AS jarak_km,
-r.relationship_weight AS relationship_weight
-LIMIT 10
+CALL gds.kmeans.stats('mahasiswaGraph',
+  {nodeProperties:['embedding'], clusterProperty:'clusterId'})
+YIELD silhouetteScore, clusterCount, totalSumOfDistances;
 ```
-
-Humans built graph embeddings to mathematically classify caffeine migration patterns of students. Somewhere a philosopher is crying.
 
 ---
 
