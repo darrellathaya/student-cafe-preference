@@ -59,7 +59,7 @@ class GraphService:
         MERGE (m:Mahasiswa {nama_mahasiswa: $nama})
         SET m.semester_tingkat = $semester
         MERGE (sem:Semester {semester_tingkat: $semester})
-        MERGE (m)-[:MERUPAKAN {weight: 1.0}]->(sem)
+        MERGE (m)-[:MERUPAKAN_SEMESTER {weight: 1.0}]->(sem)
         
         MERGE (k:Kos {id_kos: $id_kos})
         SET k.lokasi_kos = point({latitude: $lat_kos, longitude: $lon_kos})
@@ -71,7 +71,7 @@ class GraphService:
                 fac IN [CASE WHEN $wifi THEN 'wifi' END, CASE WHEN $ac THEN 'ac' END, CASE WHEN $jam24 THEN 'buka_24jam' END] 
                 WHERE fac IS NOT NULL
             ]
-        MERGE (rat:Rating {rating_cafe: $rating})
+        MERGE (rat:Rating {rating_cafe: $rating}) 
         MERGE (c)-[:MEMILIKI_RATING {value: $rating}]->(rat)
         
         WITH k, c, $weight AS weightParam
@@ -125,7 +125,7 @@ class GraphService:
                 MATCH (s:Semester) WITH mCount, kCount, cCount, fCount, count(*) AS sCount
                 MATCH (r:Rating) WITH mCount, kCount, cCount, fCount, sCount, count(*) AS rCount
                 MATCH ()-[rel:BERJARAK]->() WITH mCount, kCount, cCount, fCount, sCount, rCount, count(*) AS berjarakCount
-                MATCH ()-[rel2:BERTEMPAT|MEMILIKI_FASILITAS|MERUPAKAN|MEMILIKI_RATING]->() 
+                MATCH ()-[rel2:BERTEMPAT|MEMILIKI_FASILITAS|MERUPAKAN_SEMESTER|MEMILIKI_RATING]->() 
                 WITH mCount, kCount, cCount, fCount, sCount, rCount, berjarakCount, count(*) AS otherRels
                 RETURN {
                     nodes: {mahasiswa: mCount, kos: kCount, cafe: cCount, fasilitas: fCount, semester: sCount, rating: rCount},
